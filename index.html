@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Admin Dashboard</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+
+body{
+background: linear-gradient(-45deg,#4f46e5,#9333ea,#06b6d4,#3b82f6);
+background-size: 400% 400%;
+animation: gradientBG 12s ease infinite;
+}
+
+@keyframes gradientBG{
+0%{background-position:0% 50%}
+50%{background-position:100% 50%}
+100%{background-position:0% 50%}
+}
+
+.fade{
+animation: fade .6s ease;
+}
+
+@keyframes fade{
+from{opacity:0;transform:translateY(10px)}
+to{opacity:1;transform:translateY(0)}
+}
+
+</style>
+
+</head>
+
+<body>
+
+
+
+<!-- LOGIN PAGE -->
+
+<div id="loginPage" class="h-screen flex items-center justify-center fade">
+
+<div class="bg-white/20 backdrop-blur-xl border border-white/30 p-10 rounded-2xl shadow-2xl w-96 text-white">
+
+<h2 class="text-3xl font-bold text-center mb-6">
+Admin Login
+</h2>
+
+<input
+id="email"
+type="text"
+placeholder="Email"
+class="w-full p-3 mb-4 rounded-lg bg-white/20 border border-white/30 placeholder-white focus:outline-none focus:ring-2 focus:ring-white"
+/>
+
+<input
+id="password"
+type="password"
+placeholder="Password"
+class="w-full p-3 mb-6 rounded-lg bg-white/20 border border-white/30 placeholder-white focus:outline-none focus:ring-2 focus:ring-white"
+/>
+
+<button
+onclick="login()"
+class="w-full bg-white text-blue-600 font-semibold py-3 rounded-lg hover:scale-105 transition"
+>
+Login
+</button>
+
+</div>
+
+</div>
+
+
+
+<!-- DASHBOARD -->
+
+<div id="dashboard" class="hidden p-6 bg-gray-100 min-h-screen fade">
+
+
+<!-- HEADER -->
+
+<div class="flex justify-between items-center mb-6">
+
+<h1 class="text-2xl font-bold">
+Customer Messaging Dashboard
+</h1>
+
+<button
+onclick="logout()"
+class="bg-red-500 text-white px-4 py-2 rounded">
+Logout
+</button>
+
+</div>
+
+
+
+<!-- UPLOAD EXCEL -->
+
+<div class="bg-white p-4 rounded shadow mb-6">
+
+<h2 class="font-semibold mb-2">
+Upload Excel
+</h2>
+
+<input type="file" id="excelFile">
+
+<button
+onclick="uploadExcel()"
+class="bg-blue-500 text-white px-4 py-2 ml-2 rounded">
+Upload
+</button>
+
+</div>
+
+
+
+<!-- SEARCH + DOWNLOAD -->
+
+<div class="flex justify-between mb-4">
+
+<input
+id="searchCustomer"
+onkeyup="searchCustomer()"
+type="text"
+placeholder="Search customer..."
+class="border px-3 py-2 rounded w-64"
+/>
+
+<button
+onclick="downloadExcel()"
+class="bg-green-500 text-white px-4 py-2 rounded">
+Download Excel
+</button>
+
+</div>
+
+
+
+<!-- CUSTOMER TABLE -->
+
+<div class="bg-white rounded shadow mb-6 overflow-x-auto">
+
+<table class="w-full border">
+
+<thead class="bg-gray-200">
+
+<tr>
+
+<th class="p-2">Name</th>
+<th class="p-2">Phone</th>
+<th class="p-2">Email</th>
+<th class="p-2">Status</th>
+<th class="p-2">Action</th>
+
+</tr>
+
+</thead>
+
+<tbody id="customerTable"></tbody>
+
+</table>
+
+</div>
+
+
+
+<!-- MESSAGE SECTION -->
+
+<div class="bg-white p-4 rounded shadow">
+
+<h2 class="font-semibold mb-2">
+Send Message
+</h2>
+
+<textarea
+id="message"
+class="w-full border p-2 mb-3"
+rows="3"
+placeholder="Hello {{name}}, thank you for contacting us."
+></textarea>
+
+<button
+onclick="sendMessages()"
+class="bg-blue-500 text-white px-4 py-2 rounded">
+Send Message to All
+</button>
+
+</div>
+
+</div>
+
+
+
+<script>
+
+let customers=[];
+
+
+/* LOGIN */
+
+function login(){
+
+let email=document.getElementById("email").value;
+
+let password=document.getElementById("password").value;
+
+if(email==="admin@gmail.com" && password==="admin123"){
+
+document.getElementById("loginPage").classList.add("hidden");
+
+document.getElementById("dashboard").classList.remove("hidden");
+
+}else{
+
+alert("Invalid login");
+
+}
+
+}
+
+
+
+/* LOGOUT */
+
+function logout(){
+
+location.reload();
+
+}
+
+
+
+/* UPLOAD EXCEL */
+
+function uploadExcel(){
+
+let file=document.getElementById("excelFile").files[0];
+
+let reader=new FileReader();
+
+reader.onload=function(e){
+
+let data=new Uint8Array(e.target.result);
+
+let workbook=XLSX.read(data,{type:'array'});
+
+let sheet=workbook.Sheets[workbook.SheetNames[0]];
+
+let json=XLSX.utils.sheet_to_json(sheet);
+
+customers=json.map(c=>({
+
+name:c.Name||c.name||"",
+
+phone:c.Phone||c.phone||c["Phone Number"]||"",
+
+email:c.Email||c.email||"",
+
+status:"Pending"
+
+}));
+
+renderCustomers();
+
+};
+
+reader.readAsArrayBuffer(file);
+
+}
+
+
+
+/* DISPLAY CUSTOMERS */
+
+function renderCustomers(){
+
+let table=document.getElementById("customerTable");
+
+table.innerHTML="";
+
+customers.forEach((c,i)=>{
+
+table.innerHTML+=`
+
+<tr class="border hover:bg-gray-50">
+
+<td class="p-2">${c.name}</td>
+
+<td class="p-2">${c.phone}</td>
+
+<td class="p-2">${c.email}</td>
+
+<td class="p-2">${c.status}</td>
+
+<td class="p-2 flex gap-2">
+
+<button onclick="editCustomer(${i})"
+class="bg-blue-500 text-white px-2 py-1 rounded text-xs">
+Edit
+</button>
+
+<button onclick="deleteCustomer(${i})"
+class="bg-red-500 text-white px-2 py-1 rounded text-xs">
+Delete
+</button>
+
+</td>
+
+</tr>
+
+`;
+
+});
+
+}
+
+
+
+/* DELETE */
+
+function deleteCustomer(index){
+
+if(confirm("Delete this customer?")){
+
+customers.splice(index,1);
+
+renderCustomers();
+
+}
+
+}
+
+
+
+/* EDIT */
+
+function editCustomer(index){
+
+let name=prompt("Edit Name",customers[index].name);
+
+let phone=prompt("Edit Phone",customers[index].phone);
+
+let email=prompt("Edit Email",customers[index].email);
+
+customers[index].name=name;
+
+customers[index].phone=phone;
+
+customers[index].email=email;
+
+renderCustomers();
+
+}
+
+
+
+/* SEARCH */
+
+function searchCustomer(){
+
+let value=document.getElementById("searchCustomer").value.toLowerCase();
+
+let rows=document.querySelectorAll("#customerTable tr");
+
+rows.forEach(row=>{
+
+row.style.display=row.innerText.toLowerCase().includes(value) ? "" : "none";
+
+});
+
+}
+
+
+
+/* SEND MESSAGE */
+
+function sendMessages(){
+
+let msg=document.getElementById("message").value;
+
+customers.forEach((c,i)=>{
+
+let text=msg.replace("{{name}}",c.name);
+
+console.log("Send to",c.phone,text);
+
+customers[i].status="Sent";
+
+});
+
+renderCustomers();
+
+alert("Messages sent");
+
+}
+
+
+
+/* DOWNLOAD EXCEL */
+
+function downloadExcel(){
+
+let ws=XLSX.utils.json_to_sheet(customers);
+
+let wb=XLSX.utils.book_new();
+
+XLSX.utils.book_append_sheet(wb,ws,"Customers");
+
+XLSX.writeFile(wb,"customers.xlsx");
+
+}
+
+</script>
+
+</body>
+</html>
